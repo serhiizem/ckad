@@ -1,0 +1,16 @@
+# Reconstructed from session 2026-11-21-pod-basics: `k run pod1 --image=nginx:alpine $do`
+# plus two manual edits (terminationGracePeriodSeconds, imagePullPolicy).
+apiVersion: v1
+kind: Pod
+metadata:
+  labels:
+    run: pod1
+  name: pod1
+spec:
+  terminationGracePeriodSeconds: 5   # pod-level field, next to containers
+  containers:
+  - image: nginx:alpine
+    name: pod1
+    imagePullPolicy: Always          # container-level field
+  dnsPolicy: ClusterFirst
+  restartPolicy: Always

@@ -1,0 +1,19 @@
+# GitHub Pages (Jekyll) config. Pages builds this automatically on push.
+title: CKAD Prep
+description: Command bank from Killercoda CKAD scenarios
+theme: jekyll-theme-primer      # GitHub-like look
+
+markdown: kramdown
+kramdown:
+  input: GFM                    # GitHub-flavored markdown (tables, fenced code)
+  hard_wrap: false
+
+plugins:
+  - jekyll-relative-links       # rewrites links like 01-...md -> 01-....html
+  - jekyll-readme-index         # README.md becomes the home page
+  - jekyll-optional-front-matter
+  - jekyll-titles-from-headings # page <title> from the first # heading
+
+relative_links:
+  enabled: true
+  collections: false

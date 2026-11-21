@@ -1,0 +1,14 @@
+    4  k config get-contexts
+    5  k get pods
+    6  k run --image=nginx:alpine --dry-run=client -o yaml | yq
+    7  k run pod1 --image=nginx:alpine --dry-run=client -o yaml | yq
+    8  k run pod1 --image=nginx:alpine --dry-run=client -o yaml > pod.yaml
+    9  #edit pod yaml to set terminationGracePeriodSeconds to 5 and imagePullPolicy to Always
+   10  vim pod.yaml 
+   11  k -f pod.yaml apply
+   12  k get pods
+   13  k get pods -o wide
+   14  k config get-contexts
+   15  k config use-context moon
+   16  k config get-contexts
+   17  k -f pod.yaml apply

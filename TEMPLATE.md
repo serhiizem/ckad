@@ -1,5 +1,7 @@
 # Entry template
 
+[← Back to index](README.md)
+
 Copy this under the matching topic heading in a domain file.
 
 ````markdown
