@@ -86,7 +86,7 @@ spec:
 - **Gotcha:** the Job runs in `default` but the Service is in `log`, so plain `logger` does not resolve. Use `logger.log` (or the full `logger.log.svc.cluster.local`).
 - **Gotcha:** `completions` belongs to the Job `spec`, not to the Pod `template.spec`. `restartPolicy` belongs to the Pod `template.spec`.
 - **Tip:** skip vim for the skeleton: `k create job log-caller --image=curlimages/curl $do -- curl logger.log > jobs.yaml`, then add only `completions: 3`.
-- **Manifest:** [manifests/01-design-build/create-job.yaml](manifests/01-design-build/create-job.yaml)
+- **Manifest:** [manifests/01-design-build/log-caller-job-completions.yaml](manifests/01-design-build/log-caller-job-completions.yaml)
 - **Docs:** https://kubernetes.io/docs/concepts/workloads/controllers/job/ · https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/#namespaces-of-services
 
 ### Turn the Job into a CronJob (schedule, history limit, deadline)
@@ -126,7 +126,7 @@ spec:
 - **Gotcha:** applying the CronJob does not delete the old `log-caller` Job. It is a different object, so both show up in `k get jobs`.
 - **Gotcha:** quote the schedule. `*/15 * * * *` without quotes is not valid YAML.
 - **Tip:** skeleton without vim: `k create cronjob log-caller-cron --image=curlimages/curl --schedule="*/15 * * * *" $do -- curl logger.log > cj.yaml`. Then add the history limit, completions and deadline.
-- **Manifest:** [manifests/01-design-build/create-cronjob.yaml](manifests/01-design-build/create-cronjob.yaml)
+- **Manifest:** [manifests/01-design-build/log-caller-cron-history-deadline.yaml](manifests/01-design-build/log-caller-cron-history-deadline.yaml)
 - **Docs:** https://kubernetes.io/docs/concepts/workloads/controllers/cron-jobs/ · https://kubernetes.io/docs/concepts/workloads/controllers/job/#job-termination-and-cleanup
 
 ### Trigger a CronJob now (create a Job from it)
