@@ -4,7 +4,7 @@ metadata:
   name: log-caller-cron
 spec:
   schedule: "*/15 * * * *"
-  successfulJobsHistoryLimit: 10
+  successfulJobsHistoryLimit: 10           # keep the last 10 successful Jobs (default 3); older ones are deleted
   jobTemplate:
     spec:
       template:
@@ -15,4 +15,4 @@ spec:
               command: ["curl", "logger.log"]
           restartPolicy: Never
       completions: 3
-      activeDeadlineSeconds: 30
+      activeDeadlineSeconds: 30            # Job is terminated (all Pods killed) if it runs longer than 30s
