@@ -54,6 +54,93 @@ spec:
 
 <!-- entries -->
 
+### Create a Job that calls a Service in another namespace, 3 completions
+
+```bash
+k -n log get deployments                         # find the target app
+k -n log logs deployments/logger                 # watch it receive the calls later
+vim jobs.yaml                                    # write the Job (see below)
+k -f jobs.yaml apply
+k get jobs,pods                                  # 3 pods, one after another, STATUS Completed
+k -n log logs deployments/logger                 # confirm the 3 requests arrived
+```
+
+```yaml
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: log-caller
+spec:
+  completions: 3                 # Job level: run the Pod to success 3 times
+  template:
+    spec:
+      containers:
+        - name: curl
+          image: curlimages/curl
+          command: ["curl", "logger.log"]   # <service>.<namespace>
+      restartPolicy: Never       # required: Never or OnFailure (Always is rejected)
+```
+
+- **What:** runs a curl Pod to completion 3 times. Each run calls the `logger` Service in the `log` namespace.
+- **Why:** a Job is for run-to-completion work. `completions` sets how many successful Pods are needed. By default they run one at a time (`parallelism: 1`).
+- **Gotcha:** the Job runs in `default` but the Service is in `log`, so plain `logger` does not resolve. Use `logger.log` (or the full `logger.log.svc.cluster.local`).
+- **Gotcha:** `completions` belongs to the Job `spec`, not to the Pod `template.spec`. `restartPolicy` belongs to the Pod `template.spec`.
+- **Tip:** skip vim for the skeleton: `k create job log-caller --image=curlimages/curl $do -- curl logger.log > jobs.yaml`, then add only `completions: 3`.
+- **Manifest:** [manifests/01-design-build/create-job.yaml](manifests/01-design-build/create-job.yaml)
+- **Docs:** https://kubernetes.io/docs/concepts/workloads/controllers/job/ · https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/#namespaces-of-services
+
+### Turn the Job into a CronJob (schedule, history limit, deadline)
+
+```bash
+cp jobs.yaml jobs_bkp.yaml                       # keep the working Job before editing
+vim jobs.yaml                                    # wrap the Job spec in a CronJob (see below)
+k -f jobs.yaml apply
+k get cj,jobs,pods                               # short name is cj, NOT cjs
+```
+
+```yaml
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: log-caller-cron
+spec:
+  schedule: "*/15 * * * *"          # every 15 minutes
+  successfulJobsHistoryLimit: 10    # CronJob level: keep 10 finished Jobs (default 3)
+  jobTemplate:
+    spec:                           # this is the old Job spec, moved one level down
+      completions: 3
+      activeDeadlineSeconds: 30     # Job level: kill the whole Job after 30s
+      template:
+        spec:
+          containers:
+            - name: curl
+              image: curlimages/curl
+              command: ["curl", "logger.log"]
+          restartPolicy: Never
+```
+
+- **What:** the CronJob creates a new `log-caller` style Job every 15 minutes. It keeps the last 10 successful Jobs. Each Job is stopped if it runs longer than 30s.
+- **Why:** a CronJob is a Job factory. `jobTemplate.spec` is the same as a Job `spec`, so converting means: change `kind`, add `schedule`, and indent the old `spec` under `jobTemplate`.
+- **Gotcha:** three levels, three kinds of fields. `schedule` and `successfulJobsHistoryLimit` go on the CronJob `spec`. `completions` and `activeDeadlineSeconds` go on `jobTemplate.spec`. `restartPolicy` and `containers` go on `jobTemplate.spec.template.spec`.
+- **Gotcha:** `k get cjs` fails. The short name is `cj` (check with `k api-resources | grep -i cron`).
+- **Gotcha:** applying the CronJob does not delete the old `log-caller` Job. It is a different object, so both show up in `k get jobs`.
+- **Gotcha:** quote the schedule. `*/15 * * * *` without quotes is not valid YAML.
+- **Tip:** skeleton without vim: `k create cronjob log-caller-cron --image=curlimages/curl --schedule="*/15 * * * *" $do -- curl logger.log > cj.yaml`. Then add the history limit, completions and deadline.
+- **Manifest:** [manifests/01-design-build/create-cronjob.yaml](manifests/01-design-build/create-cronjob.yaml)
+- **Docs:** https://kubernetes.io/docs/concepts/workloads/controllers/cron-jobs/ · https://kubernetes.io/docs/concepts/workloads/controllers/job/#job-termination-and-cleanup
+
+### Trigger a CronJob now (create a Job from it)
+
+```bash
+k create job test --from=cronjob/log-caller-cron
+k get cj,jobs,pods                               # Job "test" + its Pods appear right away
+```
+
+- **What:** creates a one-off Job named `test` from the CronJob's `jobTemplate`.
+- **Why:** you don't have to wait up to 15 minutes for the schedule to check that the template works. The exam often asks for exactly this.
+- **Gotcha:** the syntax is `--from=cronjob/<name>`, with the resource type in front. `k create job -h` shows the example.
+- **Docs:** https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_job/
+
 ## Multi-container Pods
 
 <!-- entries -->

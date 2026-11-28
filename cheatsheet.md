@@ -23,7 +23,10 @@ k config current-context
 ## Imperative generators
 
 ```bash
-# TODO
+k run pod1 --image=nginx:alpine $do > pod.yaml
+k create job j1 --image=busybox $do -- sh -c 'echo hi' > job.yaml
+k create cronjob cj1 --image=busybox --schedule="*/15 * * * *" $do -- sh -c 'echo hi' > cj.yaml
+k create job manual-run --from=cronjob/cj1      # run a CronJob now
 ```
 
 ## Inspect / debug

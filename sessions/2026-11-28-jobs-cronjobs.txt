@@ -1,0 +1,16 @@
+    4  k -n log get deployments
+    5  k -n log logs deployments/logger
+    6  k get jobs,pods
+    7  vim jobs.yaml
+    8  k -f jobs.yaml apply
+    9  k get jobs,pods
+   10  cp jobs.yaml jobs_bkp.yaml
+   11  vim jobs.yaml 
+   12  k get cjs,jobs,pods
+   13  k get cj,jobs,pods
+   14  k -f jobs.yaml apply
+   15  k get cj,jobs,pods
+   16  k create job test -h
+   17  k get cj,jobs,pods
+   18  k create job test --from=cronjob/log-caller-cron
+   19  k get cj,jobs,pods
