@@ -1,0 +1,30 @@
+    4  k get deployments
+    5  k get pods -owide
+    6  curl 192.168.0.221
+    7  vim app1.yaml 
+    8  cat app1.yaml 
+    9  k -f app1.yaml apply
+   10  vim app1.yaml 
+   11  k -f app1.yaml apply
+   12  k get pods
+   13  k get pods -owide
+   14  curl 192.168.0.1
+   15  vim app2.yaml 
+   16  cat app2.yaml 
+   17  k get pods -owide
+   18  k -f app2.yaml apply
+   19  k get pods -owide
+   20  curl 192.168.0.51
+   21  k get pvc
+   22  vim app3.yaml 
+   23  cat app3.yaml 
+   24  k get pods -owide
+   25  k -f app3.yaml apply
+   26  vim app3.yaml 
+   27  k -f app3.yaml apply
+   28  vim app3.yaml 
+   29  k -f app3.yaml apply
+   30  vim app3.yaml 
+   31  k -f app3.yaml apply
+   32  k get pods -owide
+   33  curl 192.168.0.95

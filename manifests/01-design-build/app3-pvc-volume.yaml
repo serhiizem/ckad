@@ -1,0 +1,25 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app3
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: app3
+  template:
+    metadata:
+      labels:
+        app: app3
+    spec:
+      terminationGracePeriodSeconds: 1
+      volumes:
+        - name: share
+          persistentVolumeClaim:
+            claimName: web-data
+      containers:
+        - name: web
+          image: nginx:alpine
+          volumeMounts:
+            - name: share
+              mountPath: /usr/share/nginx/html

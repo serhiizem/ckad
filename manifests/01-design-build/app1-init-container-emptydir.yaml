@@ -1,0 +1,31 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app1
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: app1
+  template:
+    metadata:
+      labels:
+        app: app1
+    spec:
+      terminationGracePeriodSeconds: 1
+      volumes:
+        - name: share
+          emptyDir: {}
+      initContainers:
+        - name: init
+          image: busybox
+          command: ["sh", "-c", "echo '<h1>Hello from init</h1>' > /usr/share/nginx/html/index.html"]
+          volumeMounts:
+            - name: share
+              mountPath: /usr/share/nginx/html
+      containers:
+        - name: web
+          image: nginx:alpine
+          volumeMounts:
+            - name: share
+              mountPath: /usr/share/nginx/html

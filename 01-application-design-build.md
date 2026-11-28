@@ -145,15 +145,127 @@ k get cj,jobs,pods                               # Job "test" + its Pods appear 
 
 <!-- entries -->
 
+### Add a native sidecar that keeps writing into a shared emptyDir
+
+```bash
+vim app2.yaml                                    # add volume + sidecar + mounts (see below)
+k -f app2.yaml apply
+k get pods -owide                                # READY 2/2: the sidecar counts as a running container
+curl <pod-ip>                                    # run a few times: the number changes every second
+```
+
+```yaml
+spec:
+  volumes:
+    - name: share
+      emptyDir: {}
+  initContainers:
+    - name: init
+      image: busybox
+      command: ["sh", "-c", "while true; do echo $RANDOM > /usr/share/nginx/html/index.html; sleep 1; done"]
+      restartPolicy: Always        # THIS makes it a native sidecar
+      volumeMounts:
+        - name: share
+          mountPath: /usr/share/nginx/html
+  containers:
+    - name: web
+      image: nginx:alpine
+      volumeMounts:
+        - name: share
+          mountPath: /usr/share/nginx/html
+```
+
+- **What:** a busybox sidecar writes a random number to `index.html` every second. nginx serves the same directory, so every curl shows a new number.
+- **Why:** a native sidecar is an `initContainer` with `restartPolicy: Always`. It starts before the main containers and keeps running next to them for the whole Pod life. It is also stopped after them on shutdown.
+- **Gotcha:** without `restartPolicy: Always` this is a normal init container. Its endless loop never exits, so the Pod hangs in `Init:0/1` and nginx never starts.
+- **Gotcha:** `restartPolicy` on a container is only allowed inside `initContainers`. Under `containers` it is rejected. The Pod-level `spec.restartPolicy` is a different field.
+- **Tip:** the older way (a second entry under `containers`) also works, but the task said "native sidecar", so use the initContainer form.
+- **Manifest:** [manifests/01-design-build/app2-native-sidecar-emptydir.yaml](manifests/01-design-build/app2-native-sidecar-emptydir.yaml)
+- **Docs:** https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/
+
 ## Init Containers
 
 <!-- entries -->
+
+### Init container writes a page into an emptyDir that nginx serves
+
+```bash
+k get deployments
+k get pods -owide                                # Pod IP for curl
+vim app1.yaml                                    # add volume + initContainer + mounts (see below)
+k -f app1.yaml apply                             # first try failed, see gotcha
+k get pods -owide                                # new Pod, new IP
+curl <pod-ip>                                    # <h1>Hello from init</h1>
+```
+
+```yaml
+spec:
+  volumes:                         # Pod level: declare the volume once
+    - name: share
+      emptyDir: {}
+  initContainers:
+    - name: init
+      image: busybox
+      command: ["sh", "-c", "echo '<h1>Hello from init</h1>' > /usr/share/nginx/html/index.html"]
+      volumeMounts:                # each container mounts it separately
+        - name: share
+          mountPath: /usr/share/nginx/html
+  containers:
+    - name: web
+      image: nginx:alpine
+      volumeMounts:
+        - name: share
+          mountPath: /usr/share/nginx/html
+```
+
+- **What:** the init container writes `index.html` into a shared emptyDir and exits. Then nginx starts and serves that file.
+- **Why:** init containers run to completion, one by one, before any app container starts. That makes them good for one-time setup such as generating config or content.
+- **Gotcha:** I put `mountPath` directly on the init container. It must be inside a `volumeMounts` list item together with `name`. Otherwise apply fails with `unknown field "mountPath"`.
+- **Gotcha:** the volume is declared once under `spec.volumes`, but every container that needs it must have its own `volumeMounts`. If only nginx mounts it, the init container writes into its own filesystem and the file is lost.
+- **Gotcha:** changing the Deployment replaces the Pod, so the IP changes. Run `k get pods -owide` again before curl.
+- **Manifest:** [manifests/01-design-build/app1-init-container-emptydir.yaml](manifests/01-design-build/app1-init-container-emptydir.yaml)
+- **Docs:** https://kubernetes.io/docs/concepts/workloads/pods/init-containers/
 
 ## Volumes
 
 <!-- entries -->
 
+- **emptyDir:** `emptyDir: {}` under `spec.volumes`. It is created empty when the Pod starts, shared by all containers that mount it, and deleted with the Pod. Examples: [init container](#init-container-writes-a-page-into-an-emptydir-that-nginx-serves) and [native sidecar](#add-a-native-sidecar-that-keeps-writing-into-a-shared-emptydir).
+- **Docs:** https://kubernetes.io/docs/concepts/storage/volumes/#emptydir
+
 ## Persistent Volumes and Claims
 
 <!-- entries -->
+
+### Mount an existing PVC into a Deployment
+
+```bash
+k get pvc                                        # web-data exists, STATUS Bound
+vim app3.yaml                                    # add volume from the PVC + mount (see below)
+k -f app3.yaml apply                             # took 4 tries, see gotcha
+k get pods -owide
+curl <pod-ip>                                    # page stored in the PVC
+```
+
+```yaml
+spec:
+  volumes:
+    - name: share
+      persistentVolumeClaim:
+        claimName: web-data        # name of the existing PVC
+  containers:
+    - name: web
+      image: nginx:alpine
+      volumeMounts:
+        - name: share              # name and mountPath in ONE list item
+          mountPath: /usr/share/nginx/html
+```
+
+- **What:** nginx serves the page already stored on the volume behind the `web-data` PVC.
+- **Why:** the Pod only refers to the claim by name. It does not need to know which PV or storage class is behind it.
+- **Gotcha:** I wrote `- name: share` and `- mountPath: ...` as two list items. Each dash starts a new mount, so you get one mount without a path and one without a name, and apply fails. Only `name` gets the dash. Line `mountPath` up under `name`.
+- **Gotcha:** the field is `persistentVolumeClaim.claimName`, not `pvc` or `name`.
+- **Tip:** if apply keeps failing, run `k explain deploy.spec.template.spec.containers.volumeMounts` to see the fields, or `k apply -f app3.yaml --dry-run=server` to validate without making changes.
+- **Manifest:** [manifests/01-design-build/app3-pvc-volume.yaml](manifests/01-design-build/app3-pvc-volume.yaml)
+- **Docs:** https://kubernetes.io/docs/concepts/storage/persistent-volumes/#claims-as-volumes
 
