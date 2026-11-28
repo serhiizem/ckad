@@ -193,7 +193,7 @@ spec:
 k get deployments
 k get pods -owide                                # Pod IP for curl
 vim app1.yaml                                    # add volume + initContainer + mounts (see below)
-k -f app1.yaml apply                             # first try failed, see gotcha
+k -f app1.yaml apply
 k get pods -owide                                # new Pod, new IP
 curl <pod-ip>                                    # <h1>Hello from init</h1>
 ```
@@ -220,7 +220,6 @@ spec:
 
 - **What:** the init container writes `index.html` into a shared emptyDir and exits. Then nginx starts and serves that file.
 - **Why:** init containers run to completion, one by one, before any app container starts. That makes them good for one-time setup such as generating config or content.
-- **Gotcha:** I put `mountPath` directly on the init container. It must be inside a `volumeMounts` list item together with `name`. Otherwise apply fails with `unknown field "mountPath"`.
 - **Gotcha:** the volume is declared once under `spec.volumes`, but every container that needs it must have its own `volumeMounts`. If only nginx mounts it, the init container writes into its own filesystem and the file is lost.
 - **Gotcha:** changing the Deployment replaces the Pod, so the IP changes. Run `k get pods -owide` again before curl.
 - **Manifest:** [manifests/01-design-build/app1-init-container-emptydir.yaml](manifests/01-design-build/app1-init-container-emptydir.yaml)
@@ -242,7 +241,7 @@ spec:
 ```bash
 k get pvc                                        # web-data exists, STATUS Bound
 vim app3.yaml                                    # add volume from the PVC + mount (see below)
-k -f app3.yaml apply                             # took 4 tries, see gotcha
+k -f app3.yaml apply
 k get pods -owide
 curl <pod-ip>                                    # page stored in the PVC
 ```
@@ -257,15 +256,13 @@ spec:
     - name: web
       image: nginx:alpine
       volumeMounts:
-        - name: share              # name and mountPath in ONE list item
+        - name: share
           mountPath: /usr/share/nginx/html
 ```
 
 - **What:** nginx serves the page already stored on the volume behind the `web-data` PVC.
 - **Why:** the Pod only refers to the claim by name. It does not need to know which PV or storage class is behind it.
-- **Gotcha:** I wrote `- name: share` and `- mountPath: ...` as two list items. Each dash starts a new mount, so you get one mount without a path and one without a name, and apply fails. Only `name` gets the dash. Line `mountPath` up under `name`.
 - **Gotcha:** the field is `persistentVolumeClaim.claimName`, not `pvc` or `name`.
-- **Tip:** if apply keeps failing, run `k explain deploy.spec.template.spec.containers.volumeMounts` to see the fields, or `k apply -f app3.yaml --dry-run=server` to validate without making changes.
 - **Manifest:** [manifests/01-design-build/app3-pvc-volume.yaml](manifests/01-design-build/app3-pvc-volume.yaml)
 - **Docs:** https://kubernetes.io/docs/concepts/storage/persistent-volumes/#claims-as-volumes
 
