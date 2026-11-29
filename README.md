@@ -6,8 +6,8 @@ Personal notes from Killercoda CKAD scenarios: what I ran, what it did, and why.
 
 | # | Domain | Notes | Status |
 |---|--------|-------|--------|
-| 1 | Application Design and Build | [01-application-design-build.md](01-application-design-build.md) | 🟨 |
-| 2 | Application Deployment | [02-application-deployment.md](02-application-deployment.md) | ⬜ |
+| 1 | Application Design and Build | [01-application-design-build.md](01-application-design-build.md) | ✅ |
+| 2 | Application Deployment | [02-application-deployment.md](02-application-deployment.md) | 🟨 |
 | 3 | Application Observability and Maintenance | [03-observability-maintenance.md](03-observability-maintenance.md) | ⬜ |
 | 4 | Application Environment, Configuration and Security | [04-environment-config-security.md](04-environment-config-security.md) | ⬜ |
 | 5 | Services and Networking | [05-services-networking.md](05-services-networking.md) | ⬜ |

@@ -1,0 +1,18 @@
+    4  k get deployments
+    5  k edit deployment catalog-api 
+    6  k get deployments
+    7  k rollout status deployment catalog-api 
+    8  k edit deployment catalog-api 
+    9  k rollout status deployment catalog-api 
+   10  k rollout status deployment inventory-api 
+   11  k rollout resume deployment inventory-api 
+   12  k rollout status deployment inventory-api 
+   13  k rollout history deployment --help
+   14  k rollout history deployment
+   15  k rollout history deployment recommendation-api 
+   16  k rollout history deployment recommendation-api --revision 3
+   17  k rollout history deployment recommendation-api --revision 4
+   18  k rollout undo deployment recommendation-api --help
+   19  k rollout history deployment recommendation-api
+   20  k rollout undo deployment recommendation-api --to-revision 2
+   21  k rollout status deployment recommendation-api
