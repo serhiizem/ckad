@@ -1,0 +1,15 @@
+    4  k get deployments
+    5  curl stream-cache:30080
+    6  k get svc stream-cache 
+    7  k edit svc stream-cache 
+    8  k get pods --help
+    9  k get pods --show-labels=true
+   10  k edit svc stream-cache 
+   11  curl stream-cache:30080
+   12  k edit svc stream-cache 
+   13  k get pods --show-labels
+   14  k edit svc stream-cache 
+   15  clear
+   16  k expose deployment stream-cache-green --help
+   17  k expose deployment stream-cache-green --name=stream-cache-green-test --port=80
+   18  k get svc stream-cache-green-test -oyaml | yq

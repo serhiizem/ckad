@@ -89,6 +89,47 @@ k rollout status deployment recommendation-api
 
 <!-- entries -->
 
+### Switch live traffic from blue to green (and back) via the Service selector
+
+```bash
+k get deployments                                # stream-cache-blue + stream-cache-green, both running
+curl stream-cache:30080                          # answers from blue
+k get svc stream-cache                           # NodePort 30080
+k get pods --show-labels                         # find the label that tells blue from green
+k edit svc stream-cache                          # selector version: blue -> green
+curl stream-cache:30080                          # now answers from green
+k edit svc stream-cache                          # rollback: version: green -> blue
+```
+
+```yaml
+spec:
+  selector:
+    app: stream-cache
+    version: green                 # the only line that changes; back to blue to roll back
+```
+
+- **What:** both Deployments run all the time. The Service selector decides which set of Pods gets the traffic. Changing one label switches 100% of traffic at once.
+- **Why:** this is the point of blue/green. Cutover and rollback are both instant because nothing is redeployed, and the old version stays warm until you delete it.
+- **Gotcha:** keep both labels in the selector. With only `app: stream-cache` the Service matches blue AND green Pods, so traffic is split between them.
+- **Gotcha:** look at the Pod labels (`--show-labels`) before you edit. The selector must match the labels on the Pods, not the Deployment names.
+- **Tip:** without vim: `k patch svc stream-cache -p '{"spec":{"selector":{"version":"green"}}}'`. The patch merges, so `app` stays. `k set selector svc stream-cache app=stream-cache,version=green` also works but replaces the whole selector, so list every label.
+- **Tip:** check where traffic goes with `k get endpoints stream-cache`. The IPs must be the green Pod IPs (`k get pods -owide`).
+- **Docs:** https://kubernetes.io/docs/concepts/services-networking/service/#defining-a-service
+
+### Test green privately with a separate ClusterIP Service
+
+```bash
+k expose deployment stream-cache-green --name=stream-cache-green-test --port=80
+k get svc stream-cache-green-test -oyaml | yq    # check: type ClusterIP, selector has version: green
+```
+
+- **What:** creates a second, internal-only Service that points only to the green Pods. The live `stream-cache` Service still selects blue.
+- **Why:** `k expose deployment` copies the Deployment's selector (`app: stream-cache, version: green`) into the Service. That gives you a test entry point without touching live traffic. The default type is ClusterIP.
+- **Gotcha:** `expose` uses the Deployment's `spec.selector`, not the Pod labels. If that selector were only `app: stream-cache`, the test Service would hit blue too. That is why you check the YAML after creating it.
+- **Gotcha:** `--target-port` defaults to `--port`. That works here because nginx-style Pods listen on 80. If the container listens elsewhere, add `--target-port=<container port>`.
+- **Tip:** test from inside the cluster: `k run tmp --rm -it --image=curlimages/curl --restart=Never -- curl -s stream-cache-green-test`.
+- **Docs:** https://kubernetes.io/docs/reference/kubectl/generated/kubectl_expose/
+
 ## Canary Deployments
 
 <!-- entries -->
