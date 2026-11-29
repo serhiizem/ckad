@@ -134,6 +134,79 @@ k get svc stream-cache-green-test -oyaml | yq    # check: type ClusterIP, select
 
 <!-- entries -->
 
+### Start a 25% canary next to the live Deployment (4 Pods total)
+
+```bash
+k get deployments
+curl search-api:30080                            # answers from current
+k get deployments search-api-current -oyaml > canary.yaml
+vim canary.yaml                                  # new name, version: canary, other ConfigMap (see below)
+k get pods --show-labels                         # see which labels current's Pods carry
+k -f canary.yaml apply
+k get svc search-api -oyaml | yq                 # selector is only app: search-api
+k scale deployment search-api-current --replicas=3
+k scale deployment search-api-canary --replicas=1
+curl search-api:30080                            # repeat: about 1 in 4 answers from the canary page
+```
+
+```yaml
+metadata:
+  name: search-api-canary
+spec:
+  replicas: 1                      # 1 of 4 total
+  selector:
+    matchLabels:
+      app: search-api              # shared with current: the Service matches on this
+      version: canary              # distinct: this Deployment owns only its own Pods
+  template:
+    metadata:
+      labels:
+        app: search-api
+        version: canary
+    spec:
+      volumes:
+        - name: page
+          configMap:
+            name: search-api-canary-page
+```
+
+- **What:** runs a second Deployment whose Pods share the `app: search-api` label with the live ones. The Service selects only `app`, so it load-balances over current and canary Pods together. The traffic split equals the Pod split: 3 current + 1 canary is 25%.
+- **Why:** this is the plain-Kubernetes canary. There is no weight setting. You control the percentage only through replica counts, and the total has to stay at 4.
+- **Gotcha:** "4 Pods in total" counts both Deployments. The copied YAML still had `replicas: 4`, so applying it gave 4 canary Pods next to current's, which is far from 25% and more than 4 Pods. Set `replicas: 1` in the file or scale both Deployments right after.
+- **Gotcha:** the canary needs one label that differs from current (`version: canary`) in both `selector` and template. With a selector of only `app: search-api`, the two Deployments would claim each other's Pods. And `spec.selector` can't be changed after creation.
+- **Gotcha:** a Service picks a Pod at random for each new connection, so the split is only about 25%. A few curls can show 0 or 2 canary answers out of 4.
+- **Tip:** strip `status`, `uid`, `resourceVersion`, `creationTimestamp` and the `deployment.kubernetes.io/revision` / `last-applied-configuration` annotations from the copied YAML. Otherwise apply can fail or carry stale data.
+- **Manifest:** [manifests/02-deployment/search-api-canary-page.yaml](manifests/02-deployment/search-api-canary-page.yaml)
+- **Docs:** https://kubernetes.io/docs/concepts/workloads/management/#canary-deployments
+
+### Widen the canary to 50% and save one canary Pod's logs
+
+```bash
+k scale deployment search-api-current --replicas=2
+k scale deployment search-api-canary --replicas=2
+k get pods --show-labels                         # 2 x version=current, 2 x version=canary
+k logs deployments/search-api-canary > /root/canary-pod.log
+```
+
+- **What:** shifts the Pod split to 2 + 2, so about half the requests hit the canary. Then writes the logs of one canary Pod to a file.
+- **Why:** `k logs deployment/<name>` picks one Pod of that Deployment for you, which is exactly "logs of one Pod". You don't have to copy a Pod name.
+- **Tip:** for a specific Pod, or all of them: `k logs -l version=canary --prefix` shows every canary Pod, each line labeled with its Pod name.
+- **Docs:** https://kubernetes.io/docs/reference/kubectl/generated/kubectl_logs/
+
+### Promote the canary to 100%
+
+```bash
+k scale deployment search-api-canary --replicas=4
+k scale deployment search-api-current --replicas=0
+k get pods --show-labels                         # 4 x version=canary only
+```
+
+- **What:** moves all 4 Pods to the canary. The Service still selects `app: search-api`, so with no current Pods left, every request goes to the canary.
+- **Why:** scaling current to 0 instead of deleting it keeps a quick rollback: scale it back up and the canary back down.
+- **Tip:** scale the canary up first and current down second. The other order (what I did) leaves only 2 Pods running for a moment.
+- **Tip:** the alternative is to give `search-api-current` the canary ConfigMap (edit its `volumes`) and delete the canary Deployment. That is a normal rolling update and keeps the original Deployment name.
+- **Docs:** https://kubernetes.io/docs/reference/kubectl/generated/kubectl_scale/
+
 ## Helm
 
 <!-- entries -->

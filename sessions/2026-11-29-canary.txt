@@ -1,0 +1,36 @@
+    4  k get deployments
+    5  curl search-api:30080
+    6  k get deployments search-api-current 
+    7  k get deployments search-api-current -oyaml | yq
+    8  k get deployments search-api-current -oyaml > canary.yaml
+    9  vim canary.yaml 
+   10  k get pods --show-labels
+   11  vim canary.yaml 
+   12  k -f canary.yaml apply
+   13  k get pods --show-labels
+   14  vim canary.yaml 
+   15  k get deployments
+   16  k get deployments search-api-canary | yq
+   17  k get deployments search-api-canary -oyaml | yq
+   18  cat canary.yaml | yq
+   19  k get pods --show-labels
+   20  curl search-api:30080
+   21  k get svc search-api -oyaml | yq
+   22  k scale deployment search-api-current --help
+   23  k scale deployment search-api-current --replicas=3
+   24  k scale deployment search-api-canary --replicas=1
+   25  k get pods --show-labels
+   26  k get pods
+   27  k get pods --show-labels
+   28  curl search-api:30080
+   29  k scale deployment search-api-current --replicas=2
+   30  k scale deployment search-api-canary --replicas=2
+   31  k get pods --show-labels
+   32  curl search-api:30080
+   33  k logs deployments/search-api-canary 
+   34  k get pods
+   35  k logs deployments/search-api-canary > /root/canary-pod.log
+   36  k scale deployment search-api-current --replicas=0
+   37  k scale deployment search-api-canary --replicas=4
+   38  k get pods
+   39  k get pods --show-labels

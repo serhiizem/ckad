@@ -1,0 +1,29 @@
+# Copied from `k get deploy search-api-current -oyaml`, then stripped of status, uid,
+# resourceVersion, creationTimestamp, generation and annotations.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: search-api-canary
+spec:
+  replicas: 1                          # 1 of 4 total Pods = 25%; current is scaled to 3
+  selector:
+    matchLabels:
+      app: search-api                  # shared label: the Service selects only this
+      version: canary                  # distinct label: keeps this Deployment's Pods apart from current's
+  template:
+    metadata:
+      labels:
+        app: search-api
+        version: canary
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+        - name: nginx
+          image: nginx:alpine
+          volumeMounts:
+            - name: page
+              mountPath: /usr/share/nginx/html
+      volumes:
+        - name: page
+          configMap:
+            name: search-api-canary-page   # the only real change vs. current
