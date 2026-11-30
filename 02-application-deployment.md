@@ -211,6 +211,46 @@ k get pods --show-labels                         # 4 x version=canary only
 
 <!-- entries -->
 
+### Install a chart from a repo with one value overridden
+
+```bash
+helm repo list                                   # podinfo repo already added
+helm show values podinfo/podinfo | grep -C 10 message   # find the key: ui.message
+k create ns apps                                 # or: helm install ... --create-namespace
+helm -n apps install dashboard podinfo/podinfo --set ui.message=hello-helm
+k -n apps get all                                # Deployment + Service "dashboard-podinfo"
+curl <cluster-ip>:9898                           # "message": "hello-helm"
+helm -n apps get values dashboard                # USER-SUPPLIED VALUES: ui.message: hello-helm
+```
+
+- **What:** installs release `dashboard` from chart `podinfo/podinfo` into Namespace `apps`, overriding one value from the chart's `values.yaml`.
+- **Why:** `helm show values` is the chart's "API": search it for the key, then pass the dotted path to `--set` (`ui:` -> `message:` becomes `ui.message`).
+- **Gotcha:** `helm -n apps install` does not create the Namespace. It fails with "namespaces "apps" not found". Create it first or add `--create-namespace`.
+- **Gotcha:** argument order is `helm install <release-name> <chart>`. The release name comes first.
+- **Tip:** `helm -n apps ls` to see the release, its chart version and revision. `helm get values <release> -a` shows all values, not only the ones you set.
+- **Docs:** https://helm.sh/docs/helm/helm_install/
+
+### Upgrade a release with a new value, then roll it back
+
+```bash
+helm -n falco ls                                 # release name + chart: falco / falcosecurity/falco
+helm -n falco get values falco                   # what was set before (to compare later)
+helm -n falco upgrade falco falcosecurity/falco --set falco.log_level=debug
+helm -n falco get values falco                   # falco.log_level: debug
+helm -n falco history falco                      # revision 2 = upgrade
+helm -n falco rollback falco                     # no revision = back to the previous one
+helm -n falco history falco                      # revision 3: "Rollback to 1"
+helm -n falco get values falco                   # log_level gone again
+```
+
+- **What:** `upgrade` creates a new revision of the release with the new value. `rollback` restores the values and manifests of an earlier revision.
+- **Why:** every Helm change is recorded as a revision, so `history` + `rollback` undo a bad upgrade without knowing what was changed.
+- **Gotcha:** `rollback` does not delete revision 2. It creates a new revision (3) with the content of revision 1. To go back to a specific one: `helm rollback falco <revision>`.
+- **Gotcha:** `upgrade` with `--set` starts from the chart defaults, not from the release's current values. Values set at install time are dropped unless you add `--reuse-values` (or pass them again). Check `get values` before and after.
+- **Gotcha:** without `--version`, `upgrade` also moves the chart to the newest version in the local repo cache. Pin it with `--version <current chart version>` (from `helm ls`) if only the value should change.
+- **Tip:** `helm get values falco --revision 1` shows the values of an older revision without rolling back.
+- **Docs:** https://helm.sh/docs/helm/helm_upgrade/ , https://helm.sh/docs/helm/helm_rollback/
+
 ## Kustomize
 
 <!-- entries -->

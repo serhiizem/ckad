@@ -1,0 +1,17 @@
+    4  helm repo list
+    5  helm show values podinfo/podinfo
+    6  helm show values podinfo/podinfo | grep -C 10 message
+    7  helm -n apps install dashboard podinfo/podinfo --set ui.message=hello-helm
+    8  k create ns apps
+    9  helm -n apps install dashboard podinfo/podinfo --set ui.message=hello-helm
+   10  k -n apps get all
+   11  curl 10.108.126.141:9898
+   12  helm -n falco get values falco
+   13  helm -n apps get values dashboard
+   14  helm -n falco ls
+   15  helm -n falco upgrade falco falcosecurity/falco --set falco.log_level=debug
+   16  helm -n falco get values falco
+   17  helm -n falco history falco
+   18  helm -n falco rollback falco
+   19  helm -n falco history falco
+   20  helm -n falco get values falco
