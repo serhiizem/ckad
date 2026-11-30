@@ -225,7 +225,7 @@ helm -n apps get values dashboard                # USER-SUPPLIED VALUES: ui.mess
 
 - **What:** installs release `dashboard` from chart `podinfo/podinfo` into Namespace `apps`, overriding one value from the chart's `values.yaml`.
 - **Why:** `helm show values` is the chart's "API": search it for the key, then pass the dotted path to `--set` (`ui:` -> `message:` becomes `ui.message`).
-- **Gotcha:** `helm -n apps install` does not create the Namespace. It fails with "namespaces "apps" not found". Create it first or add `--create-namespace`.
+- **Gotcha:** `helm -n apps install` does not create the Namespace. It fails with `namespaces "apps" not found`. Create it first or add `--create-namespace`.
 - **Gotcha:** argument order is `helm install <release-name> <chart>`. The release name comes first.
 - **Tip:** `helm -n apps ls` to see the release, its chart version and revision. `helm get values <release> -a` shows all values, not only the ones you set.
 - **Docs:** https://helm.sh/docs/helm/helm_install/
@@ -234,13 +234,13 @@ helm -n apps get values dashboard                # USER-SUPPLIED VALUES: ui.mess
 
 ```bash
 helm -n falco ls                                 # release name + chart: falco / falcosecurity/falco
-helm -n falco get values falco                   # what was set before (to compare later)
+helm -n falco get values falco                   # falco.log_level: warning (set at install)
 helm -n falco upgrade falco falcosecurity/falco --set falco.log_level=debug
 helm -n falco get values falco                   # falco.log_level: debug
 helm -n falco history falco                      # revision 2 = upgrade
 helm -n falco rollback falco                     # no revision = back to the previous one
 helm -n falco history falco                      # revision 3: "Rollback to 1"
-helm -n falco get values falco                   # log_level gone again
+helm -n falco get values falco                   # falco.log_level: warning again
 ```
 
 - **What:** `upgrade` creates a new revision of the release with the new value. `rollback` restores the values and manifests of an earlier revision.
