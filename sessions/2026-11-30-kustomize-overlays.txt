@@ -1,0 +1,37 @@
+    4  find
+    5  cd app
+    6  find
+    7  k kustomize base/
+    8  k kustomize overlays/europe-west1/
+    9  vim overlays/europe-west1/configmap.yaml 
+   10  k get svc
+   11  curl 10.96.0.1:80
+   12  k kustomize overlays/europe-west1/
+   13  cat overlays/europe-west1/kustomization.yaml 
+   14  cat overlays/europe-west1/configmap.yaml 
+   15  k -k overlays/europe-west1/ apply
+   16  k get svc
+   17  k get pods,cm
+   18  k get svc
+   19  k -n europe-west1 get svc
+   20  curl 10.100.74.177
+   21  cd overlays/
+   22  cp europe-west1/ us-west1/
+   23  cp -r europe-west1/ us-west1/
+   24  vim us-west1/kustomization.yaml 
+   25  cd ..
+   26  k kustomize overlays/us-west1/
+   27  vim overlays/us-west1/configmap.yaml 
+   28  k -k overlays/us-west1/ apply
+   29  k -n us-west1 get svc
+   30  curl 10.96.193.31
+   31  cat overlays/europe-west1/ | yq
+   32  cat overlays/europe-west1/kustomization.yaml | yq
+   33  cat overlays/europe-west1/configmap.yaml | yq
+   34  cat overlays/us-west1/kustomization.yaml | yq
+   35  ll base/
+   36  cat base/kustomization.yaml | yq
+   37  vim base/kustomization.yaml 
+   38  cat base/kustomization.yaml | yq
+   39  k -n us-west1 delete svc asset-cache
+   40  k -n europe-west1 delete svc asset-cache

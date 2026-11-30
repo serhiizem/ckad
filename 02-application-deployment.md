@@ -215,3 +215,86 @@ k get pods --show-labels                         # 4 x version=canary only
 
 <!-- entries -->
 
+### Set a value in an overlay patch and apply the overlay
+
+```bash
+cd ~/app && find                                 # base/ + overlays/europe-west1/
+k kustomize overlays/europe-west1/               # render only, nothing applied
+vim overlays/europe-west1/configmap.yaml         # "TODO" -> "europe-west1" (see below)
+k kustomize overlays/europe-west1/               # check the ConfigMap in the output
+k -k overlays/europe-west1/ apply
+k -n europe-west1 get svc                        # ClusterIP of asset-cache
+curl <cluster-ip>                                # {"region": "europe-west1"}
+```
+
+```yaml
+# overlays/europe-west1/kustomization.yaml
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: europe-west1            # set on every rendered resource
+resources:
+  - ../../base
+patches:
+  - path: configmap.yaml
+---
+# overlays/europe-west1/configmap.yaml (the patch)
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: asset-cache-config         # must match the base ConfigMap: that is how the patch finds it
+data:
+  index.html: |
+    {"region": "europe-west1"}
+```
+
+- **What:** the overlay pulls in everything from `base`, puts it in the `europe-west1` Namespace and merges `configmap.yaml` over the base ConfigMap. Only the fields in the patch change.
+- **Why:** the base stays the same for every region. Each overlay holds only what is different.
+- **Gotcha:** the patch is matched by kind + `metadata.name`. If the name doesn't match the base, kustomize fails with "no matches for Id ...". Don't rename it in the patch.
+- **Gotcha:** everything lands in `europe-west1`, so `k get svc` with no `-n` shows the `default` Namespace. `10.96.0.1` there is the `kubernetes` API Service, not the app. Always add `-n <overlay namespace>`.
+- **Gotcha:** `namespace:` only sets `metadata.namespace` on resources. It does not create the Namespace. If it doesn't exist yet, apply fails. Create it (`k create ns ...`) or add a Namespace resource to the overlay.
+- **Tip:** `k kustomize <dir>` (same as `kustomize build`) shows exactly what `apply -k` will send. Render before you apply.
+- **Tip:** test by name from inside the cluster: `k run tmp --rm -it --image=curlimages/curl --restart=Never -- curl -s asset-cache.europe-west1`.
+- **Docs:** https://kubernetes.io/docs/tasks/manage-kubernetes-objects/kustomization/#bases-and-overlays
+
+### Add a second overlay by copying the first
+
+```bash
+cd overlays && cp -r europe-west1/ us-west1/ && cd ..
+vim overlays/us-west1/kustomization.yaml         # namespace: us-west1
+vim overlays/us-west1/configmap.yaml             # {"region": "us-west1"}
+k kustomize overlays/us-west1/                   # check namespace + region
+k -k overlays/us-west1/ apply
+k -n us-west1 get svc
+curl <cluster-ip>                                # {"region": "us-west1"}
+```
+
+- **What:** creates a second overlay from the same base. Exactly two lines differ: the `namespace:` in `kustomization.yaml` and the region in the ConfigMap patch.
+- **Why:** "change only what is necessary". The base and `resources: ../../base` stay the same. The relative path still works because the new folder is at the same depth.
+- **Gotcha:** both files must change. With only the ConfigMap changed, the new overlay would apply into `europe-west1` and overwrite the first region's ConfigMap.
+- **Tip:** compare the two overlays to check nothing else changed: `diff -r overlays/europe-west1 overlays/us-west1`.
+- **Docs:** https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/namespace/
+
+### Remove a resource from the base, and from the cluster
+
+```bash
+vim base/kustomization.yaml                      # drop service.yaml from resources (see below)
+k kustomize overlays/europe-west1/ | grep -c 'kind: Service$'    # 0
+k -n us-west1 delete svc asset-cache             # this is what actually removes it
+k -n europe-west1 delete svc asset-cache         # re-running apply -k would NOT delete it
+k -n europe-west1 get svc; k -n us-west1 get svc # No resources found
+```
+
+```yaml
+# base/kustomization.yaml
+resources:
+  - configmap.yaml
+  - deployment.yaml
+  #- service.yaml                  # removed; both overlays inherit this
+```
+
+- **What:** removes the Service from the base, so neither overlay renders it. Then deletes the Service objects that already run in both Namespaces.
+- **Why:** the overlays only reference `../../base`, so one change in the base reaches every region.
+- **Gotcha:** editing the base changes only what gets rendered, not the cluster. `k apply -k` only creates and updates. It never deletes objects that are no longer in the output, so re-applying the overlays leaves `asset-cache` running in both Namespaces. "Reflected in the Namespaces" means deleting it in each one (or `k apply -k ... --prune -l <label>`, which is risky).
+- **Tip:** delete before you edit the base: `k delete -f base/service.yaml -n europe-west1` (and `-n us-west1`) works while the file still exists. Commenting the line out and deleting `service.yaml` both count as removing it from the base.
+- **Docs:** https://kubernetes.io/docs/tasks/manage-kubernetes-objects/kustomization/#deleting-objects
+
