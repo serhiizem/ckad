@@ -1,0 +1,15 @@
+    4  k -n webshop get all
+    5  curl 10.100.164.218:8080/healthz
+    6  k -n webshop edit deployment cart-service 
+    7  k -n webshop get pods
+    8  k -n webshop get deployment cart-service -oyaml | yq
+    9  k -n webshop edit deployment cart-service 
+   10  k -n webshop get pods
+   11  k -n webshop get deployment cart-service -oyaml | yq
+   12  k -n webshop edit deployment cart-service 
+   13  k -n webshop get pods
+   14  k -n webshop get deployment cart-service -oyaml | yq
+   15  k -n webshop get pods
+   16  k -n webshop exec -it cart-service-59fbf67696-gwzdv -- rm /tmp/cart-alive
+   17  k -n webshop get pods
+   18  k -n webshop get deployment cart-service -oyaml | yq
