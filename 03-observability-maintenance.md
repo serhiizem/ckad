@@ -124,7 +124,7 @@ k -n funds logs deployment/transfer-processor    # connected to postgres://db.fu
 - **What:** the container's start script exits with code 1 when `DATABASE_URL` is empty, so the kubelet keeps restarting it (CrashLoopBackOff). Adding the env var to the Pod template lets the script get past the check and keep running.
 - **Why:** for a crashing container the logs are the first place to look. The app usually says what's missing. `describe` only tells you that it exited, not why.
 - **Gotcha:** `k logs` shows the current container. If it has just been restarted and hasn't written anything yet, the output is empty. `k logs <pod> --previous` (`-p`) shows the log of the container that crashed.
-- **Gotcha:** copy the value exactly from the task (`/transfers` at the end). The app only checks that the variable is set, so a wrong value still reaches Running, but the grader compares the value.
+- **Gotcha:** copy the value exactly from the task (`/transfers` at the end). The app only checks that the variable is set, so a wrong value still reaches Running. This grader only checked that the Pod was Running, but an exam grader may compare the value.
 - **Tip:** without vim: `k -n funds set env deployment/transfer-processor DATABASE_URL=postgres://db.funds:5432/transfers`. Check with `k -n funds set env deployment/transfer-processor --list`.
 - **Docs:** https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/#examine-pod-logs
 
