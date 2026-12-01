@@ -1,0 +1,17 @@
+    4  k -n funds get pods,deployments
+    5  k -n funds logs transfer-processor-798ff467b7-zp6w6 
+    6  k -n funds logs deployment/transfer-processor 
+    7  k -n funds edit deployment transfer-processor 
+    8  k -n funds get pods,deployments
+    9  k -n funds logs deployment/transfer-processor 
+   10  k -n funds get pods,deployments
+   11  k -n funds describe pod transfer-processor-94bc448b5-vlb6v 
+   12  k -n funds describe deployment transfer-processor 
+   13  k -n funds get pods,deployments
+   14  k -n funds describe pod report-renderer-fb7cfd849-7qz4g 
+   15  k -n funds edit deployment report-renderer 
+   16  k -n funds get pods,deployments
+   17  k -n funds top node
+   18  k -n funds top pod
+   19  k -n funds top pod --containers
+   20  k -n funds delete pod risk-engine
