@@ -1,0 +1,20 @@
+    4  k -f /root/apps/cache-cleanup.yaml 
+    5  k -f /root/apps/cache-cleanup.yaml apply
+    6  vim apps/cache-cleanup.yaml 
+    7  k explain cronjob
+    8  vim apps/cache-cleanup.yaml 
+    9  k -f /root/apps/cache-cleanup.yaml apply
+   10  vim apps/health-flowschema.yaml 
+   11  k explain FlowSchema
+   12  vim apps/health-flowschema.yaml 
+   13  k -f apps/health-flowschema.yaml apply
+   14  vim apps/storefront-ingress.yaml 
+   15  k explain ingress
+   16  k -f apps/storefront-ingress.yaml 
+   17  k -f apps/storefront-ingress.yaml apply
+   18  vim apps/storefront-ingress.yaml 
+   19  k -f apps/storefront-ingress.yaml apply
+   20  vim apps/storefront-ingress.yaml 
+   21  k -f apps/storefront-ingress.yaml apply
+   22  vim apps/storefront-ingress.yaml 
+   23  k -f apps/storefront-ingress.yaml apply

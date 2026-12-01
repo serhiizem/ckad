@@ -183,3 +183,63 @@ k -n funds get pods,deployments                  # new Pod: Running
 
 <!-- entries -->
 
+### Update a manifest whose apiVersion was removed (CronJob, FlowSchema)
+
+```bash
+k -f apps/cache-cleanup.yaml apply               # no matches for kind "CronJob" in version "batch/v1beta1"
+k explain cronjob                                # GROUP: batch, VERSION: v1
+vim apps/cache-cleanup.yaml                      # apiVersion: batch/v1beta1 -> batch/v1
+k -f apps/cache-cleanup.yaml apply
+
+k explain flowschema                             # GROUP: flowcontrol.apiserver.k8s.io, VERSION: v1
+vim apps/health-flowschema.yaml                  # .../v1beta1 -> flowcontrol.apiserver.k8s.io/v1
+k -f apps/health-flowschema.yaml apply
+```
+
+- **What:** the cluster no longer serves the old `v1beta1` versions, so the API server can't map the manifest's kind. Changing `apiVersion` to the version the cluster serves now (`<group>/<version>`) makes it apply.
+- **Why:** beta APIs are removed some releases after their stable version ships. For these two kinds the fields didn't change, so the version line is the only edit.
+- **Gotcha:** `no matches for kind "X" in version "Y"` + `ensure CRDs are installed first` sounds like a missing CRD. For a built-in kind it means that version was removed.
+- **Gotcha:** `apiVersion` is `group/version` (`batch/v1`). Only the core group has no prefix (`v1` for Pods, Services, ConfigMaps). Don't write just `v1` for a CronJob.
+- **Tip:** `k api-resources | grep -i cronjob` shows the full `batch/v1` in the APIVERSION column. `k api-versions | grep batch` lists every served version of a group.
+- **Tip:** `k apply -f <file> --dry-run=server` checks a fixed manifest against the API without creating anything.
+- **Docs:** https://kubernetes.io/docs/reference/using-api/deprecation-guide/
+
+### Migrate an Ingress from networking.k8s.io/v1beta1 to v1 (new backend shape, pathType)
+
+```bash
+k -f apps/storefront-ingress.yaml apply          # no matches for kind "Ingress" in version "networking.k8s.io/v1beta1"
+k explain ingress                                # networking.k8s.io, v1
+vim apps/storefront-ingress.yaml                 # apiVersion -> networking.k8s.io/v1
+k -f apps/storefront-ingress.yaml apply          # unknown field "...backend.serviceName", "...backend.servicePort"
+vim apps/storefront-ingress.yaml                 # backend -> service.name / service.port.number
+k -f apps/storefront-ingress.yaml apply          # pathType: Required value
+vim apps/storefront-ingress.yaml                 # add pathType: Prefix
+k -f apps/storefront-ingress.yaml apply          # created
+```
+
+```yaml
+apiVersion: networking.k8s.io/v1      # was networking.k8s.io/v1beta1
+kind: Ingress
+metadata:
+  name: storefront
+spec:
+  rules:
+    - host: storefront.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix          # new, required in v1
+            backend:
+              service:                # was: serviceName: storefront
+                name: storefront
+                port:
+                  number: 80          # was: servicePort: 80
+```
+
+- **What:** besides the version, Ingress v1 changed the schema. The backend is now a nested `service` object, and every path needs a `pathType`.
+- **Why:** unlike CronJob/FlowSchema, some removed betas also changed fields. Bumping the version is only step one. The API server then tells you about the old fields one error at a time.
+- **Gotcha:** a named port goes under `port.name: http`, not `port.number`. `servicePort` accepted both in v1beta1.
+- **Gotcha:** `pathType` values: `Prefix` (matches `/` and everything under it), `Exact` (only that path), `ImplementationSpecific` (left to the ingress controller). `Prefix` matches what the old `path: /` did.
+- **Tip:** see the whole v1 shape before editing instead of fixing errors one by one: `k explain ingress.spec.rules.http.paths --recursive`. Or generate one: `k create ingress storefront --rule="storefront.local/*=storefront:80" --dry-run=client -oyaml` (`/*` gives `pathType: Prefix`).
+- **Docs:** https://kubernetes.io/docs/reference/using-api/deprecation-guide/#ingress-v122 , https://kubernetes.io/docs/concepts/services-networking/ingress/#the-ingress-resource
+
