@@ -2,17 +2,16 @@
 
 [← Back to index](README.md)
 
-> Probes and health checks; CLI tools and container logs for monitoring; debugging running apps; deprecated APIs.
+> Probes and health checks; container logs and `k top` for debugging and monitoring; deprecated APIs; DaemonSets for node-level log collection.
 
 ## Contents
 
-- [Probes](#probes)
-- [Logs](#logs)
-- [Monitoring](#monitoring)
-- [Debugging](#debugging)
-- [Deprecated APIs](#deprecated-apis)
+- [Pod Health Probes](#pod-health-probes)
+- [Debugging and Monitoring](#debugging-and-monitoring)
+- [API Deprecations](#api-deprecations)
+- [DaemonSet Log Collector](#daemonset-log-collector)
 
-## Probes
+## Pod Health Probes
 
 <!-- entries -->
 
@@ -95,7 +94,7 @@ k -n webshop get pods                            # within ~7s: RESTARTS 1, still
 - **Tip:** just the number: `k -n webshop get pod <pod> -o jsonpath='{.status.containerStatuses[0].restartCount}'`.
 - **Docs:** https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/#container-probes
 
-## Logs
+## Debugging and Monitoring
 
 <!-- entries -->
 
@@ -127,30 +126,6 @@ k -n funds logs deployment/transfer-processor    # connected to postgres://db.fu
 - **Tip:** without vim: `k -n funds set env deployment/transfer-processor DATABASE_URL=postgres://db.funds:5432/transfers`. Check with `k -n funds set env deployment/transfer-processor --list`.
 - **Docs:** https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/#examine-pod-logs
 
-## Monitoring
-
-<!-- entries -->
-
-### Find the Pod using the most CPU with `k top` and delete it
-
-```bash
-k top node                                       # metrics-server works, node totals
-k -n funds top pod                               # CPU(cores) in millicores, e.g. 950m vs 1m
-k -n funds top pod --containers                  # per container, if a Pod has several
-k -n funds delete pod risk-engine
-```
-
-- **What:** `k top` reads current CPU and memory use from metrics-server. The Pod with by far the highest CPU (`risk-engine`) is the one to delete.
-- **Why:** "identify it using cluster monitoring" means `k top`. Requests and limits in the spec say what a Pod is allowed, not what it uses.
-- **Gotcha:** `risk-engine` has no hash suffix, so it is a bare Pod and stays deleted. A Pod owned by a Deployment or ReplicaSet would just come back under a new name. Check `k -n funds get pod <pod> -o jsonpath='{.metadata.ownerReferences[0].kind}'` first.
-- **Gotcha:** `k top` needs metrics-server. Without it you get `error: Metrics API not available`. Fresh Pods can also take a minute before they show up.
-- **Tip:** `k -n funds top pod --sort-by=cpu` puts the heaviest one first (`--sort-by=memory` for memory). `-n` does nothing for `top node`, because nodes are not namespaced.
-- **Docs:** https://kubernetes.io/docs/reference/kubectl/generated/kubectl_top/kubectl_top_pod/
-
-## Debugging
-
-<!-- entries -->
-
 ### Fix a Pending Pod whose memory request is bigger than any node
 
 ```bash
@@ -179,7 +154,23 @@ k -n funds get pods,deployments                  # new Pod: Running
 - **Tip:** without vim: `k -n funds set resources deployment report-renderer --requests=memory=100Mi --limits=memory=8Gi`. Check a node's capacity with `k describe node | grep -A6 Allocatable`.
 - **Docs:** https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/#how-pods-with-resource-requests-are-scheduled
 
-## Deprecated APIs
+### Find the Pod using the most CPU with `k top` and delete it
+
+```bash
+k top node                                       # metrics-server works, node totals
+k -n funds top pod                               # CPU(cores) in millicores, e.g. 950m vs 1m
+k -n funds top pod --containers                  # per container, if a Pod has several
+k -n funds delete pod risk-engine
+```
+
+- **What:** `k top` reads current CPU and memory use from metrics-server. The Pod with by far the highest CPU (`risk-engine`) is the one to delete.
+- **Why:** "identify it using cluster monitoring" means `k top`. Requests and limits in the spec say what a Pod is allowed, not what it uses.
+- **Gotcha:** `risk-engine` has no hash suffix, so it is a bare Pod and stays deleted. A Pod owned by a Deployment or ReplicaSet would just come back under a new name. Check `k -n funds get pod <pod> -o jsonpath='{.metadata.ownerReferences[0].kind}'` first.
+- **Gotcha:** `k top` needs metrics-server. Without it you get `error: Metrics API not available`. Fresh Pods can also take a minute before they show up.
+- **Tip:** `k -n funds top pod --sort-by=cpu` puts the heaviest one first (`--sort-by=memory` for memory). `-n` does nothing for `top node`, because nodes are not namespaced.
+- **Docs:** https://kubernetes.io/docs/reference/kubectl/generated/kubectl_top/kubectl_top_pod/
+
+## API Deprecations
 
 <!-- entries -->
 
@@ -243,3 +234,6 @@ spec:
 - **Tip:** see the whole v1 shape before editing instead of fixing errors one by one: `k explain ingress.spec.rules.http.paths --recursive`. Or generate one: `k create ingress storefront --rule="storefront.local/*=storefront:80" --dry-run=client -oyaml` (`/*` gives `pathType: Prefix`).
 - **Docs:** https://kubernetes.io/docs/reference/using-api/deprecation-guide/#ingress-v122 , https://kubernetes.io/docs/concepts/services-networking/ingress/#the-ingress-resource
 
+## DaemonSet Log Collector
+
+<!-- entries -->
