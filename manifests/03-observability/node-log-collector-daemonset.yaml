@@ -1,0 +1,23 @@
+# DaemonSet: one Pod per node. The toleration lets it onto the controlplane node too.
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: node-log-collector
+  namespace: logging
+spec:
+  selector:
+    matchLabels:
+      name: node-log-collector          # must match the template labels
+  template:
+    metadata:
+      labels:
+        name: node-log-collector
+    spec:
+      tolerations:                      # Pod spec level, next to containers
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists              # any value (the taint has an empty value)
+          effect: NoSchedule
+      containers:
+        - name: node-log-collector
+          image: busybox
+          command: ["sh", "-c", "while true; do echo \"[$(hostname)] shipping node logs\"; sleep 10; done"]

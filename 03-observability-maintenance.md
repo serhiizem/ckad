@@ -237,3 +237,74 @@ spec:
 ## DaemonSet Log Collector
 
 <!-- entries -->
+
+### Create a DaemonSet that runs one log-collector Pod per node
+
+```bash
+k get ns                                         # Namespace logging exists
+vim ds.yaml                                      # no `k create daemonset`: write it by hand (see below)
+k get nodes -owide                               # 2 nodes: controlplane + node01
+k -f ds.yaml apply
+k -n logging get ds,pods                         # DESIRED 1, CURRENT 1: one Pod, on node01 only
+```
+
+```yaml
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: node-log-collector
+  namespace: logging
+spec:                                  # no replicas: the node count decides
+  selector:
+    matchLabels:
+      name: node-log-collector         # must match the template labels
+  template:
+    metadata:
+      labels:
+        name: node-log-collector
+    spec:
+      containers:
+        - name: node-log-collector
+          image: busybox
+          command: ["sh", "-c", "while true; do echo \"[$(hostname)] shipping node logs\"; sleep 10; done"]
+```
+
+- **What:** a DaemonSet keeps exactly one copy of the Pod on every node the Pod is allowed to run on. Add a node and it gets a Pod, remove one and its Pod goes away.
+- **Why:** node-level agents (log shippers, monitoring exporters, CNI/kube-proxy) need to run once per node, not N times anywhere.
+- **Gotcha:** `DESIRED` is the number of nodes the Pod can be scheduled on, not the number of nodes in the cluster. Here it is 1 because the controlplane node has a taint the Pod doesn't tolerate.
+- **Gotcha:** `$(hostname)` inside a container prints the **Pod** name (`node-log-collector-xxxxx`), not the node name. To see which node a Pod runs on use `k -n logging get pods -owide` (NODE column).
+- **Tip:** fastest skeleton: `k create deployment node-log-collector -n logging --image=busybox --dry-run=client -oyaml > ds.yaml`, then change `kind` to `DaemonSet` and delete `replicas`, `strategy` and `status`.
+- **Tip:** `k -n logging logs ds/node-log-collector` shows only one Pod. For all of them: `k -n logging logs -l name=node-log-collector --prefix`.
+- **Manifest:** [manifests/03-observability/node-log-collector-daemonset.yaml](manifests/03-observability/node-log-collector-daemonset.yaml)
+- **Docs:** https://kubernetes.io/docs/concepts/workloads/controllers/daemonset/#writing-a-daemonset-spec
+
+### Add a toleration so the DaemonSet also runs on the controlplane node
+
+```bash
+k get nodes                                      # controlplane has ROLES control-plane
+k get nodes controlplane -oyaml | yq             # spec.taints: node-role.kubernetes.io/control-plane, NoSchedule
+vim ds.yaml                                      # add tolerations to the Pod template (see below)
+k -f ds.yaml apply
+k -n logging get ds,pods                         # DESIRED 2, CURRENT 2, READY 2
+```
+
+```yaml
+  template:
+    spec:
+      tolerations:                     # Pod spec level, next to containers
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists             # matches any value; the taint has none
+          effect: NoSchedule
+      containers:
+        - ...
+```
+
+- **What:** the controlplane node carries the taint `node-role.kubernetes.io/control-plane:NoSchedule`, which keeps ordinary Pods off it. A toleration with the same key and effect lets this Pod be scheduled there anyway, so the DaemonSet now places a Pod on both nodes.
+- **Why:** a log collector that skips a node misses that node's logs. System DaemonSets (kube-proxy, CNI) carry the same toleration for the same reason.
+- **Gotcha:** `tolerations` goes in the Pod template's `spec` (`spec.template.spec`), not the DaemonSet's top-level `spec`. A toleration at the wrong level is rejected or ignored, and DESIRED stays 1.
+- **Gotcha:** `operator: Exists` takes no `value`. With `operator: Equal` (the default) you must give a `value` that matches the taint's value exactly.
+- **Gotcha:** a toleration only *allows* a Pod onto a tainted node, it doesn't *send* it there. A Deployment's Pods with this toleration could still all land on node01. To pin Pods to nodes use `nodeSelector` / node affinity.
+- **Gotcha:** changing the Pod template rolls the DaemonSet (default `RollingUpdate`, `maxUnavailable: 1`), so the existing node01 Pod is replaced too and its name changes.
+- **Tip:** just the taints: `k describe node controlplane | grep -i taints`, or `k get nodes -o custom-columns=NAME:.metadata.name,TAINTS:.spec.taints[*].key`.
+- **Tip:** don't "fix" this by removing the taint (`k taint nodes controlplane node-role.kubernetes.io/control-plane:NoSchedule-`). That opens the controlplane to every Pod, not just the collector.
+- **Docs:** https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/ , https://kubernetes.io/docs/concepts/workloads/controllers/daemonset/#taints-and-tolerations

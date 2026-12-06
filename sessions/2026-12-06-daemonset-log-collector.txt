@@ -1,0 +1,14 @@
+    4  k get ns
+    5  vim ds.yaml
+    6  cat ds.yaml 
+    7  k get nodes -owide
+    8  k -f ds.yaml apply
+    9  k get ds,pods
+   10  k -n logging get ds,pods
+   11  k get nodes
+   12  k get nodes controlplane -oyaml | yq
+   13  vim ds.yaml 
+   14  cat ds.yaml 
+   15  k -n logging get ds,pods
+   16  k -f ds.yaml apply
+   17  k -n logging get ds,pods
